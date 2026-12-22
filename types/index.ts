@@ -81,6 +81,7 @@ export interface User {
 }
 
 export type RegisterInput = Omit<User, "id" | "createdAt">;
+// `password` on User is a salted hash and never leaves the server.
 export type LoginInput = Pick<User, "email" | "password">;
 
 export interface AuthSession {

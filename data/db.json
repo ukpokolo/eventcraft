@@ -2,6 +2,7 @@
   "events": [
     {
       "id": 1,
+      "ownerId": 1,
       "name": "Annual Graduation Dinner",
       "date": "2026-06-15",
       "time": "18:00",
@@ -12,6 +13,7 @@
     },
     {
       "id": 2,
+      "ownerId": 1,
       "name": "Tech Innovation Summit",
       "date": "2026-07-20",
       "time": "09:00",
@@ -22,6 +24,7 @@
     },
     {
       "id": 3,
+      "ownerId": 1,
       "name": "Farewell Party – Dr. Okafor",
       "date": "2026-04-10",
       "time": "16:00",
@@ -34,6 +37,7 @@
   "guests": [
     {
       "id": 1,
+      "ownerId": 1,
       "firstName": "Amaka",
       "lastName": "Okonkwo",
       "email": "amaka.o@email.com",
@@ -43,6 +47,7 @@
     },
     {
       "id": 2,
+      "ownerId": 1,
       "firstName": "Ibrahim",
       "lastName": "Musa",
       "email": "ibrahim.m@noun.edu.ng",
@@ -52,6 +57,7 @@
     },
     {
       "id": 3,
+      "ownerId": 1,
       "firstName": "Blessing",
       "lastName": "Eze",
       "email": "blessing.e@gmail.com",
@@ -61,6 +67,7 @@
     },
     {
       "id": 4,
+      "ownerId": 1,
       "firstName": "Taiwo",
       "lastName": "Babatunde",
       "email": "taiwo.b@email.com",
@@ -72,6 +79,7 @@
   "reminders": [
     {
       "id": 1,
+      "ownerId": 1,
       "eventId": 1,
       "type": "email",
       "triggerBefore": "24h",
@@ -81,6 +89,7 @@
     },
     {
       "id": 2,
+      "ownerId": 1,
       "eventId": 1,
       "type": "sms",
       "triggerBefore": "1h",
@@ -90,6 +99,7 @@
     },
     {
       "id": 3,
+      "ownerId": 1,
       "eventId": 3,
       "type": "email",
       "triggerBefore": "24h",
@@ -112,7 +122,7 @@
       "firstName": "John",
       "lastName": "Adeyemi",
       "email": "john@eventcraft.com",
-      "password": "password123",
+      "password": "scrypt$3966adaa6723de842ea6db6ab7dc04ad$24e28d0ae7d11b054722a3264f158b596d103d3ef8a7cd7e6a6cc48295df6e93ccf2f7d8bd25fda6a1b047a7695045f8117849ea3c1848c224fcd3ebe1760fb8",
       "role": "Event Coordinator",
       "createdAt": "2026-01-01"
     }

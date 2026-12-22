@@ -3,79 +3,60 @@ import {
   deleteItem,
   getItem,
   isCollectionName,
-  isWritableCollection,
+  isOwnedCollection,
   updateItem,
+  type OwnedCollection,
 } from "@/lib/serverData";
+import { getSessionUser, serverError, unauthorized } from "@/lib/session";
+import { pickFields } from "@/lib/validate";
 
 type RouteContext = {
   params: Promise<{ collection: string; id: string }>;
 };
 
-export async function GET(_request: NextRequest, context: RouteContext) {
-  const parsed = await parseContext(context);
-  if (parsed instanceof NextResponse) {
-    return parsed;
-  }
+type Target = { collection: OwnedCollection; id: number; userId: number };
 
-  try {
-    const item = await getItem(parsed.collection, parsed.id);
-    if (!item) {
-      return NextResponse.json({ message: "Item not found." }, { status: 404 });
-    }
-    return NextResponse.json(item);
-  } catch (error) {
-    return serverError(error);
-  }
+const notFound = () => NextResponse.json({ message: "Item not found." }, { status: 404 });
+
+export async function GET(request: NextRequest, context: RouteContext) {
+  return handle(request, context, async ({ collection, id, userId }) => {
+    const item = await getItem(collection, userId, id);
+    return item ? NextResponse.json(item) : notFound();
+  });
 }
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
-  const parsed = await parseContext(context);
-  if (parsed instanceof NextResponse) {
-    return parsed;
-  }
-
-  if (!isWritableCollection(parsed.collection)) {
-    return NextResponse.json({ message: "This collection is read-only." }, { status: 405 });
-  }
-
-  try {
-    const data = await request.json();
-    const item = await updateItem(parsed.collection, parsed.id, data);
-    if (!item) {
-      return NextResponse.json({ message: "Item not found." }, { status: 404 });
+  return handle(request, context, async ({ collection, id, userId }) => {
+    const data = pickFields(collection, await request.json().catch(() => null));
+    if (!data) {
+      return NextResponse.json({ message: "Invalid data." }, { status: 400 });
     }
-    return NextResponse.json(item);
-  } catch (error) {
-    return serverError(error);
-  }
+
+    if (data.eventId !== undefined && !(await getItem("events", userId, data.eventId as number))) {
+      return NextResponse.json({ message: "Event not found." }, { status: 404 });
+    }
+
+    const item = await updateItem(collection, userId, id, data);
+    return item ? NextResponse.json(item) : notFound();
+  });
 }
 
-export async function DELETE(_request: NextRequest, context: RouteContext) {
-  const parsed = await parseContext(context);
-  if (parsed instanceof NextResponse) {
-    return parsed;
-  }
-
-  if (!isWritableCollection(parsed.collection)) {
-    return NextResponse.json({ message: "This collection is read-only." }, { status: 405 });
-  }
-
-  try {
-    const item = await deleteItem(parsed.collection, parsed.id);
-    if (!item) {
-      return NextResponse.json({ message: "Item not found." }, { status: 404 });
-    }
-    return new NextResponse(null, { status: 204 });
-  } catch (error) {
-    return serverError(error);
-  }
+export async function DELETE(request: NextRequest, context: RouteContext) {
+  return handle(request, context, async ({ collection, id, userId }) => {
+    const item = await deleteItem(collection, userId, id);
+    return item ? new NextResponse(null, { status: 204 }) : notFound();
+  });
 }
 
-async function parseContext(context: RouteContext) {
+async function handle(
+  request: NextRequest,
+  context: RouteContext,
+  run: (target: Target) => Promise<NextResponse>
+) {
   const { collection, id } = await context.params;
 
-  if (!isCollectionName(collection)) {
-    return NextResponse.json({ message: "Unknown collection." }, { status: 404 });
+  if (!isCollectionName(collection) || !isOwnedCollection(collection)) {
+    return notFound();
   }
 
   const numericId = Number(id);
@@ -83,10 +64,12 @@ async function parseContext(context: RouteContext) {
     return NextResponse.json({ message: "Invalid item id." }, { status: 400 });
   }
 
-  return { collection, id: numericId };
-}
+  try {
+    const user = await getSessionUser(request);
+    if (!user) return unauthorized();
 
-function serverError(error: unknown) {
-  const message = error instanceof Error ? error.message : "Server error.";
-  return NextResponse.json({ message }, { status: 500 });
+    return await run({ collection, id: numericId, userId: user.id });
+  } catch (error) {
+    return serverError(error);
+  }
 }

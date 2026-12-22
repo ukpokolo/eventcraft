@@ -25,6 +25,7 @@ Without Supabase environment variables, the API uses the seed data in `data/db.j
 4. In Vercel, add:
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
+   - `SESSION_SECRET` (any long random string)
 5. Deploy the project on Vercel.
 
 The frontend and backend deploy as one Vercel project. The browser calls `/api/...`; those Next.js route handlers read and write Supabase.
@@ -58,16 +59,25 @@ DELETE /api/reminders/:id
 
 GET    /api/templates
 
-GET    /api/users
-GET    /api/users?email=user@example.com
-POST   /api/users
+POST   /api/auth/register
+POST   /api/auth/login
+POST   /api/auth/logout
+GET    /api/auth/me
 ```
+
+## Security
+
+- Passwords are stored as salted scrypt hashes and are checked only on the server.
+- Sign-in sets a signed, httpOnly cookie. Every data route requires it.
+- Events, guests and reminders belong to one account. No one else can read or change them.
+- User records are not exposed by any route.
+- Supabase tables have row level security on with no policies, so the public key reaches nothing. If you set up a database with an older `schema.sql`, run `supabase/secure-existing.sql` once.
 
 ## Full Feature Set
 
 | Module | Route | Features |
 |---|---|---|
-| Auth | `/login` `/register` | Session via localStorage, AuthGuard, register new users |
+| Auth | `/login` `/register` | Server-checked sign-in, hashed passwords, signed session cookie, AuthGuard |
 | Dashboard | `/dashboard` | Live stats, recent events, scheduled reminders, quick actions |
 | Events | `/events` | Full CRUD, search and filter, event detail page |
 | Event Detail | `/events/[id]` | Hero card, guest list, reminders, danger zone |

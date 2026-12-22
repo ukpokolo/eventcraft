@@ -7,8 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import { useRouter } from "next/navigation";
-import { usersApi } from "@/lib/api";
+import { authApi, SESSION_KEY } from "@/lib/api";
 import { demoUser, endDemo, isDemo, startDemo } from "@/lib/demo";
 import type { AuthSession, LoginInput, RegisterInput } from "@/types";
 
@@ -22,91 +21,71 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const SESSION_KEY = "eventcraft_session";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const [user, setUser] = useState<AuthSession | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let stored: AuthSession | null = null;
     try {
       const raw = localStorage.getItem(SESSION_KEY);
-      if (raw) {
-        setUser(JSON.parse(raw) as AuthSession);
-      }
+      if (raw) stored = JSON.parse(raw) as AuthSession;
     } catch {
       localStorage.removeItem(SESSION_KEY);
-    } finally {
-      setLoading(false);
     }
+
+    if (!stored || isDemo()) {
+      setUser(stored);
+      setLoading(false);
+      return;
+    }
+
+    // What the browser remembers is only for display. The server decides
+    // whether the session is still good.
+    setUser(stored);
+    authApi
+      .me()
+      .then((response) => {
+        if (response.status === 401) {
+          localStorage.removeItem(SESSION_KEY);
+          setUser(null);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  // A full page load after signing in or out drops everything cached for
+  // whoever used this tab before.
+  const enter = useCallback((session: AuthSession) => {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    window.location.assign("/dashboard");
   }, []);
 
   const login = useCallback(
-    async ({ email, password }: LoginInput) => {
-      const wasDemo = isDemo();
+    async (input: LoginInput) => {
       endDemo();
-      const matches = await usersApi.getByEmail(email);
-      const found = matches.find((u) => u.password === password);
-
-      if (!found) {
-        throw new Error("Invalid email or password.");
-      }
-
-      const session: AuthSession = {
-        id: found.id,
-        firstName: found.firstName,
-        lastName: found.lastName,
-        email: found.email,
-        role: found.role,
-      };
-
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      setUser(session);
-      // A full load after the demo drops any sample data still cached.
-      if (wasDemo) window.location.assign("/dashboard");
-      else router.push("/dashboard");
+      enter(await authApi.login(input));
     },
-    [router]
+    [enter]
   );
 
   const register = useCallback(
     async (input: RegisterInput) => {
-      const wasDemo = isDemo();
       endDemo();
-      const existing = await usersApi.getByEmail(input.email);
-      if (existing.length > 0) {
-        throw new Error("An account with this email already exists.");
-      }
-
-      const created = await usersApi.create(input);
-      const session: AuthSession = {
-        id: created.id,
-        firstName: created.firstName,
-        lastName: created.lastName,
-        email: created.email,
-        role: created.role,
-      };
-
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      setUser(session);
-      if (wasDemo) window.location.assign("/dashboard");
-      else router.push("/dashboard");
+      enter(await authApi.register(input));
     },
-    [router]
+    [enter]
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     const wasDemo = isDemo();
     endDemo();
     localStorage.removeItem(SESSION_KEY);
-    if (wasDemo) {
-      window.location.assign("/login");
-      return;
-    }
-    setUser(null);
-    router.push("/login");
-  }, [router]);
+    if (!wasDemo) await authApi.logout().catch(() => {});
+    window.location.assign("/login");
+  }, []);
 
   const tryDemo = useCallback(() => {
     startDemo();

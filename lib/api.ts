@@ -3,12 +3,13 @@ import type {
   Guest, CreateGuestInput, UpdateGuestInput,
   Reminder, CreateReminderInput,
   CardTemplate,
-  User, RegisterInput,
+  AuthSession, LoginInput, RegisterInput,
 } from "@/types";
 
 import { demoRequest, isDemo } from "@/lib/demo";
 
 const API_BASE = "/api";
+export const SESSION_KEY = "eventcraft_session";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (isDemo()) {
@@ -22,6 +23,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   });
+
+  // The session cookie has expired or is gone: forget the user and sign in again.
+  if (response.status === 401 && !path.startsWith("/auth/")) {
+    localStorage.removeItem(SESSION_KEY);
+    window.location.assign("/login");
+  }
 
   if (!response.ok) {
     const error = await response.json().catch(() => null);
@@ -100,19 +107,17 @@ export const templatesApi = {
     request<CardTemplate[]>("/templates"),
 };
 
-export const usersApi = {
-  getAll: () =>
-    request<User[]>("/users"),
+// Passwords are checked on the server; the browser never receives one.
+export const authApi = {
+  me: () =>
+    fetch(`${API_BASE}/auth/me`),
 
-  getByEmail: (email: string) =>
-    request<User[]>(`/users?email=${encodeURIComponent(email)}`),
+  login: (data: LoginInput) =>
+    request<AuthSession>("/auth/login", { method: "POST", body: jsonBody(data) }),
 
-  create: (data: RegisterInput) =>
-    request<User>("/users", {
-      method: "POST",
-      body: jsonBody({
-        ...data,
-        createdAt: new Date().toISOString().slice(0, 10),
-      }),
-    }),
+  register: (data: RegisterInput) =>
+    request<AuthSession>("/auth/register", { method: "POST", body: jsonBody(data) }),
+
+  logout: () =>
+    request<void>("/auth/logout", { method: "POST" }),
 };
