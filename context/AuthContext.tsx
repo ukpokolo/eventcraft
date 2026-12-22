@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { usersApi } from "@/lib/api";
+import { demoUser, endDemo, isDemo, startDemo } from "@/lib/demo";
 import type { AuthSession, LoginInput, RegisterInput } from "@/types";
 
 interface AuthContextValue {
@@ -17,6 +18,7 @@ interface AuthContextValue {
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => void;
+  tryDemo: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -42,6 +44,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(
     async ({ email, password }: LoginInput) => {
+      const wasDemo = isDemo();
+      endDemo();
       const matches = await usersApi.getByEmail(email);
       const found = matches.find((u) => u.password === password);
 
@@ -59,13 +63,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
       setUser(session);
-      router.push("/dashboard");
+      // A full load after the demo drops any sample data still cached.
+      if (wasDemo) window.location.assign("/dashboard");
+      else router.push("/dashboard");
     },
     [router]
   );
 
   const register = useCallback(
     async (input: RegisterInput) => {
+      const wasDemo = isDemo();
+      endDemo();
       const existing = await usersApi.getByEmail(input.email);
       if (existing.length > 0) {
         throw new Error("An account with this email already exists.");
@@ -82,19 +90,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
       setUser(session);
-      router.push("/dashboard");
+      if (wasDemo) window.location.assign("/dashboard");
+      else router.push("/dashboard");
     },
     [router]
   );
 
   const logout = useCallback(() => {
+    const wasDemo = isDemo();
+    endDemo();
     localStorage.removeItem(SESSION_KEY);
+    if (wasDemo) {
+      window.location.assign("/login");
+      return;
+    }
     setUser(null);
     router.push("/login");
   }, [router]);
 
+  const tryDemo = useCallback(() => {
+    startDemo();
+    localStorage.setItem(SESSION_KEY, JSON.stringify(demoUser));
+    window.location.assign("/dashboard");
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, tryDemo }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,12 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, tryDemo } = useAuth();
+
+  // /login?demo=1 goes straight into the demo, so it can be linked to.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("demo") === "1") {
+      tryDemo();
+    }
+  }, [tryDemo]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,6 +60,22 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
+          <button
+            type="button"
+            onClick={tryDemo}
+            className="w-full py-2.5 text-sm font-semibold text-gray-900 rounded-lg transition hover:brightness-95"
+            style={{ background: "#f5a623" }}
+          >
+            Try the demo
+          </button>
+          <p className="mt-2 text-center text-xs text-gray-500">
+            Sample events, no account needed. Changes stay in your browser.
+          </p>
+          <div className="my-6 flex items-center gap-3 text-xs text-gray-400">
+            <span className="h-px flex-1 bg-gray-200" />
+            or sign in
+            <span className="h-px flex-1 bg-gray-200" />
+          </div>
           <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
               <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg">

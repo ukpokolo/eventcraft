@@ -6,9 +6,15 @@ import type {
   User, RegisterInput,
 } from "@/types";
 
+import { demoRequest, isDemo } from "@/lib/demo";
+
 const API_BASE = "/api";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (isDemo()) {
+    return demoRequest<T>(path, init);
+  }
+
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {

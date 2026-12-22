@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Menu } from "lucide-react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { AuthGuard } from "@/components/auth/AuthGuard";
+import { useAuth } from "@/context/AuthContext";
+import { demoUser } from "@/lib/demo";
 
 export default function AppShellLayout({
   children,
@@ -11,6 +13,7 @@ export default function AppShellLayout({
   children: React.ReactNode;
 }) {
   const [navOpen, setNavOpen] = useState(false);
+  const { user, logout } = useAuth();
 
   return (
     <AuthGuard>
@@ -53,6 +56,14 @@ export default function AppShellLayout({
               </p>
             </div>
           </div>
+          {user?.id === demoUser.id && (
+            <div className="flex-shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+              <span>Demo mode. Sample data, kept in this browser only.</span>
+              <button type="button" onClick={logout} className="font-semibold underline">
+                Exit demo
+              </button>
+            </div>
+          )}
           {children}
         </div>
       </div>
